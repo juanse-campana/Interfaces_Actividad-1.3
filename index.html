@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoAlerta Loja - Comparativa de Audio</title>
+    <style>
+        /* --- Estilos Oscuros (Dark Mode) --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #050a05; 
+            margin: 0;
+            min-height: 100vh; /* Usamos min-height para permitir scroll si hace falta en móviles */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            /* overflow: hidden; Quitamos esto por si la tarjeta crece mucho verticalmente */
+            color: #e0e0e0;
+            padding: 20px; /* Un poco de margen en móviles */
+            box-sizing: border-box;
+        }
+
+        /* El lienzo para la animación de fondo */
+        #background-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: radial-gradient(circle at center, #0a1a0a 0%, #000000 100%);
+        }
+
+        /* La tarjeta central */
+        .audio-card {
+            background: rgba(20, 20, 20, 0.85);
+            backdrop-filter: blur(10px);
+            padding: 2rem; /* Un poco menos de padding para que quepan los dos */
+            border-radius: 16px;
+            border: 1px solid #1f3b1f;
+            box-shadow: 0 8px 32px rgba(0, 255, 100, 0.1);
+            text-align: left; /* Texto alineado a la izquierda para las etiquetas */
+            max-width: 420px;
+            width: 100%;
+        }
+
+        h2 { 
+            color: #00ff88; 
+            margin-top: 0;
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.3);
+            text-align: center; margin-bottom: 1.5rem;
+        }
+        
+        /* Etiquetas para cada reproductor */
+        h3.label-audio {
+            color: #fff;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+            margin-top: 25px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 5px;
+        }
+        /* Etiqueta especial para el "Después" */
+        h3.label-final { color: #00ff88; border-color: #00ff88; }
+
+        /* Estilizar el reproductor nativo */
+        audio { 
+            width: 100%; 
+            outline: none;
+            filter: invert(90%) hue-rotate(100deg); 
+            margin-bottom: 10px;
+        }
+        
+        figure { margin: 0; } /* Reseteo de margen por defecto de figure */
+    </style>
+</head>
+<body>
+
+    <canvas id="background-canvas"></canvas>
+
+    <div class="audio-card">
+        <h2>📢 Proceso de Edición</h2>
+        
+        <h3 class="label-audio">🔴 Antes (Grabación Cruda)</h3>
+        <figure>
+            <figcaption class="sr-only">Audio original sin procesar</figcaption>
+            <audio id="audioAntes" controls preload="metadata" aria-label="Grabación de voz sin editar">
+                <source src="antes.ogg" type="audio/ogg">
+                <source src="antes.mp3" type="audio/mpeg">
+                Tu navegador no soporta audio HTML5.
+            </audio>
+        </figure>
+
+
+        <h3 class="label-audio label-final">🟢 Después (Normalizado -16 LUFS)</h3>
+        <figure>
+            <figcaption class="sr-only">Audio final procesado y normalizado</figcaption>
+            <audio id="audioDespues" controls preload="metadata" crossorigin="anonymous" aria-label="Confirmación de voz final">
+                <source src="despues.ogg" type="audio/ogg">
+                <source src="despues.mp3" type="audio/mpeg">
+            </audio>
+        </figure>
+        
+        <p style="font-size: 0.75rem; color: #666; margin-top: 15px; text-align: center;">
+            *La visualización de fondo reacciona solo al audio final, el sonido final es de la plataforma donde postprosece el audio.
+        </p>
+    </div>
+
+
+    <script>
+        const canvas = document.getElementById('background-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // *** CAMBIO CLAVE AQUÍ *** // Apuntamos SOLO al audio final para la animación
+        const audioElement = document.getElementById('audioDespues'); 
+
+        let width, height;
+        let particles = [];
+        let audioCtx, analyser, dataArray, source;
+        let isAudioSetup = false;
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            initParticles();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        class Particle {
+            constructor(x, y, size) {
+                this.baseX = x;
+                this.baseY = y;
+                this.x = x;
+                this.y = y;
+                this.size = size;
+                this.color = `rgba(0, 255, 136, ${Math.random() * 0.5 + 0.2})`;
+                this.density = (Math.random() * 30) + 1;
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.closePath();
+                ctx.fill();
+            }
+            update(audioValue, time) {
+                let waveEffect = Math.sin(time * 0.002 + this.baseX * 0.01);
+                let amplitude = 20 + (audioValue * 150); 
+                this.y = this.baseY + waveEffect * amplitude;
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            let numberOfParticles = (width * height) / 5000; 
+            for (let i = 0; i < numberOfParticles; i++) {
+                let x = Math.random() * width;
+                let y = height / 2 + (Math.random() * 200 - 100); 
+                let size = (Math.random() * 3) + 1;
+                particles.push(new Particle(x, y, size));
+            }
+        }
+
+        function setupAudioContext() {
+            if (isAudioSetup) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            source = audioCtx.createMediaElementSource(audioElement);
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 256; 
+            source.connect(analyser);
+            analyser.connect(audioCtx.destination);
+            dataArray = new Uint8Array(analyser.frequencyBinCount);
+            isAudioSetup = true;
+        }
+
+        // Solo el audio "Después" disparará la configuración del contexto
+        audioElement.addEventListener('play', () => {
+            setupAudioContext();
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        });
+
+        let time = 0;
+        function animate() {
+            ctx.clearRect(0, 0, width, height); 
+            time++;
+
+            let audioReactiveValue = 0;
+            if (isAudioSetup && !audioElement.paused) {
+                analyser.getByteFrequencyData(dataArray);
+                let sum = 0;
+                for (let i = 0; i < 30; i++) {
+                    sum += dataArray[i];
+                }
+                let average = sum / 30;
+                audioReactiveValue = average / 255; 
+            }
+
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update(audioReactiveValue, time);
+                particles[i].draw();
+            }
+            requestAnimationFrame(animate);
+        }
+
+        resizeCanvas();
+        animate();
+    </script>
+</body>
+</html>
